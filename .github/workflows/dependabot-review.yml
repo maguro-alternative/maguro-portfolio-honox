@@ -159,8 +159,9 @@ jobs:
 
   decide:
     needs: [inspect, review]
-    # review が落ちても（API の障害など）判定は出す。その場合は人が見る
-    if: always() && needs.inspect.result == 'success'
+    # inspect や review が落ちても（依存の解決失敗、API の障害など）判定は出す。その場合は人が見る。
+    # 出さないと、ラベルもコメントも付かず、壊れた PR が放置される
+    if: always() && needs.inspect.result != 'skipped' && needs.inspect.result != 'cancelled'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -175,9 +176,18 @@ jobs:
           FLAGS: ${{ needs.inspect.outputs.flags }}
           REVIEW: ${{ needs.review.outputs.result }}
           REVIEW_RESULT: ${{ needs.review.result }}
+          INSPECT_RESULT: ${{ needs.inspect.result }}
         run: |
           [ -n "$REVIEW" ] || REVIEW='{}'
-          [ -n "$FLAGS" ] || FLAGS='["機械的なチェックの結果を読めなかった"]'
+          [ -n "$FLAGS" ] || FLAGS='[]'
+          if [ "$INSPECT_RESULT" != success ]; then
+            FLAGS=$(jq -c '. + ["機械的なチェック（inspect）が失敗した。依存の解決（npm ci）や署名の検証ができない更新の可能性がある"]' <<<"$FLAGS")
+          fi
+          # ワークフローを書き換える更新（GitHub Actions の更新など）は人が見る。
+          # PR のワークフローは PR の中身で動くので、レビューに使う action 自体の更新は自分で自分を審査することになるため
+          if gh pr diff "$PR" --name-only | grep -q '^\.github/workflows/'; then
+            FLAGS=$(jq -c '. + ["ワークフロー（.github/workflows/）を変更する更新"]' <<<"$FLAGS")
+          fi
           decision=$(jq -r '.decision // "needs-human"' <<<"$REVIEW")
           flag_count=$(jq 'length' <<<"$FLAGS")
 
