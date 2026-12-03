@@ -62,7 +62,7 @@ export default createRoute(async (c) => {
         </>
       }
     >
-      <article className="text-white">
+      <article className="text-[#2b2b2b]">
         <Toc items={toc} />
 
         <div
@@ -72,10 +72,10 @@ export default createRoute(async (c) => {
 
         <TocSpy />
 
-        <div className="mt-10 pt-6 border-t border-white/10">
+        <div className="mt-10 pt-6 border-t border-black/10">
           <a
             href="/articles"
-            className="inline-flex items-center gap-1.5 text-sm text-white/75 no-underline hover:text-white transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm text-black/60 no-underline hover:text-[#d9503f] transition-colors"
           >
             ← 記事一覧へ
           </a>
