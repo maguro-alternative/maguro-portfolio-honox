@@ -105,9 +105,9 @@ jobs:
       id-token: write
     # 識別子であって認証情報ではないので、ここに直接書く（Dependabot の PR から vars が読めるかは不明なため）
     env:
-      ANTHROPIC_ORGANIZATION_ID: '' # TODO: 組織の UUID
-      ANTHROPIC_FEDERATION_RULE_ID: '' # TODO: fdrl_...
-      ANTHROPIC_SERVICE_ACCOUNT_ID: '' # TODO: svac_...
+      ANTHROPIC_ORGANIZATION_ID: 7ffae676-fa61-49c7-a92f-8bab5af2438a
+      ANTHROPIC_FEDERATION_RULE_ID: fdrl_01E7BXpRQUeRarrdyNyJnXfB
+      ANTHROPIC_SERVICE_ACCOUNT_ID: svac_019Q1JAyaY1e8EjhnCGRCFQG
     outputs:
       result: ${{ steps.claude.outputs.structured_output }}
     steps:
