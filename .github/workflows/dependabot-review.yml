@@ -100,6 +100,14 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      # Claude API の認証は Workload Identity Federation（GitHub の OIDC トークンを短命のトークンに交換）。
+      # API キーを Secrets に置かないため。リポジトリへの書き込み権限ではない
+      id-token: write
+    # 識別子であって認証情報ではないので、ここに直接書く（Dependabot の PR から vars が読めるかは不明なため）
+    env:
+      ANTHROPIC_ORGANIZATION_ID: '' # TODO: 組織の UUID
+      ANTHROPIC_FEDERATION_RULE_ID: '' # TODO: fdrl_...
+      ANTHROPIC_SERVICE_ACCOUNT_ID: '' # TODO: svac_...
     outputs:
       result: ${{ steps.claude.outputs.structured_output }}
     steps:
@@ -117,8 +125,9 @@ jobs:
       - id: claude
         uses: anthropics/claude-code-action@5a856893345e332afa621934082d8c660c26d689 # v1.0.282
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_organization_id: ${{ env.ANTHROPIC_ORGANIZATION_ID }}
+          anthropic_federation_rule_id: ${{ env.ANTHROPIC_FEDERATION_RULE_ID }}
+          anthropic_service_account_id: ${{ env.ANTHROPIC_SERVICE_ACCOUNT_ID }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           allowed_bots: dependabot[bot]
           prompt: |
