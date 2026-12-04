@@ -116,7 +116,10 @@ function extractTweetId(idOrUrl: string): string {
 
 async function fetchTweet(tweetId: string): Promise<TweetData | undefined> {
   try {
-    const res = await fetch(`https://api.fxtwitter.com/i/status/${tweetId}`)
+    // Workers の fetch は User-Agent を付けず、fxtwitter は UA 無しを 4xx で拒否する
+    const res = await fetch(`https://api.fxtwitter.com/i/status/${tweetId}`, {
+      headers: { 'User-Agent': 'PortfolioBlogEmbed/1.0' },
+    })
     if (!res.ok) return undefined
     const json = (await res.json()) as { tweet?: FxTweet }
     const tweet = json.tweet
