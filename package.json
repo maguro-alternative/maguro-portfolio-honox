@@ -23,7 +23,7 @@
     "@mdx-js/rollup": "^3.1.1",
     "@resvg/resvg-wasm": "^2.6.2",
     "@tsparticles/all": "^3.8.1",
-    "@tsparticles/configs": "^3.8.1",
+    "@tsparticles/configs": "^4.6.0",
     "@tsparticles/engine": "^3.8.1",
     "highlight.js": "^11.11.1",
     "hono": "^4.13.23",
