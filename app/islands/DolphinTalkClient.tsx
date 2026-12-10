@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'hono/jsx'
 import {
+  MAX_CHOICES,
   MAX_LINES,
   TALK_DIALOGUE_FONT_FAMILY,
   renderTalkScene,
@@ -32,8 +33,17 @@ const FONT: TalkFontConfig = {
   ],
 }
 
+type ScreenMode = 'dialogue' | 'choice'
+
+const MODES: { value: ScreenMode; label: string }[] = [
+  { value: 'dialogue', label: '会話' },
+  { value: 'choice', label: '選択肢' },
+]
+
 // 初期値はリセット処理と共有する
 const INITIAL = {
+  mode: 'dialogue' as ScreenMode,
+  choiceText: '',
   name: '',
   logoId: findLogo('kirishima')?.id ?? null,
   text: '',
@@ -49,6 +59,8 @@ export default function DolphinTalkClient() {
 
   const editor = useTalkEditor({ downloadName: 'dolphin-wave-talk.png' })
   const { layers, selected, canvasRef, updateLayer } = editor
+  const [mode, setMode] = useState<ScreenMode>(INITIAL.mode)
+  const [choiceText, setChoiceText] = useState(INITIAL.choiceText)
   const [name, setName] = useState(INITIAL.name)
   const [logoId, setLogoId] = useState<LogoId | null>(INITIAL.logoId)
   const [text, setText] = useState(INITIAL.text)
@@ -64,8 +76,20 @@ export default function DolphinTalkClient() {
 
   const size = talkCanvasSize(aspect)
   const lines = useMemo(() => text.split('\n').slice(0, MAX_LINES), [text])
+  // 空行は箱にしない。入力途中の改行で空の箱が一瞬出るのを避けるため
+  const choices = useMemo(
+    () =>
+      choiceText
+        .split('\n')
+        .map((c) => c.trim())
+        .filter((c) => c !== '')
+        .slice(0, MAX_CHOICES),
+    [choiceText]
+  )
   const isPristine =
     layers.length === 0 &&
+    mode === INITIAL.mode &&
+    choiceText === INITIAL.choiceText &&
     name === INITIAL.name &&
     logoId === INITIAL.logoId &&
     text === INITIAL.text &&
@@ -101,9 +125,12 @@ export default function DolphinTalkClient() {
       showMenu,
       showSkip,
       showNext,
+      choices: mode === 'choice' ? choices : null,
     })
   }, [
     layers,
+    mode,
+    choices,
     name,
     logoId,
     logoRev,
@@ -120,6 +147,8 @@ export default function DolphinTalkClient() {
 
   const handleReset = () => {
     editor.clearLayers()
+    setMode(INITIAL.mode)
+    setChoiceText(INITIAL.choiceText)
     setName(INITIAL.name)
     setLogoId(INITIAL.logoId)
     setText(INITIAL.text)
@@ -199,44 +228,82 @@ export default function DolphinTalkClient() {
 
         <div className="pt-4">
         <section className={`space-y-4 ${dolphinTheme.panel}`}>
-          <label className="block">
-            <span className={dolphinTheme.label}>名前</span>
-            <input
-              type="text"
-              value={name}
-              placeholder="小針"
-              autocomplete="off"
-              onInput={(e) => handleNameInput((e.currentTarget as HTMLInputElement).value)}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-            />
-          </label>
+          <div className="flex items-center gap-3">
+            <span className={dolphinTheme.label}>場面</span>
+            <div className={dolphinTheme.segmentGroup}>
+              {MODES.map((m) => (
+                <button
+                  key={m.value}
+                  onClick={() => setMode(m.value)}
+                  aria-pressed={mode === m.value}
+                  className={`px-4 py-1.5 text-xs font-semibold ${
+                    mode === m.value ? dolphinTheme.segmentActive : dolphinTheme.segmentIdle
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-          <BadgePicker<LogoId>
-            label="チーム（ロゴ）"
-            noneLabel="ロゴなし"
-            items={talkLogos}
-            value={logoId}
-            onChange={setLogoId}
-            swatchSize="h-11 w-16"
-            theme={dolphinTheme}
-          />
+          {mode === 'choice' ? (
+            <label className="block">
+              <span className={dolphinTheme.label}>
+                選択肢（1 行に 1 つ、最大 {MAX_CHOICES} つ）
+              </span>
+              <textarea
+                rows={MAX_CHOICES}
+                value={choiceText}
+                placeholder={'よかったよ！\n綺麗だったよ！'}
+                onInput={(e) => {
+                  const v = (e.currentTarget as HTMLTextAreaElement).value
+                  setChoiceText(v.split('\n').slice(0, MAX_CHOICES).join('\n'))
+                }}
+                className="mt-1 w-full resize-y rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              />
+            </label>
+          ) : (
+            <>
+              <label className="block">
+                <span className={dolphinTheme.label}>名前</span>
+                <input
+                  type="text"
+                  value={name}
+                  placeholder="小針"
+                  autocomplete="off"
+                  onInput={(e) => handleNameInput((e.currentTarget as HTMLInputElement).value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+              </label>
 
-          <label className="block">
-            <span className={dolphinTheme.label}>
-              セリフ（改行で最大 {MAX_LINES} 行）
-            </span>
-            <textarea
-              rows={3}
-              value={text}
-              placeholder={'そ、そうだ！　今日抜き打ちのテストがあったんです！\n出題範囲広めで苦労しちゃって……！'}
-              onInput={(e) => {
-                const v = (e.currentTarget as HTMLTextAreaElement).value
-                setText(v.split('\n').slice(0, MAX_LINES).join('\n'))
-              }}
-              className="mt-1 w-full resize-y rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-              style={{ fontFamily: TALK_DIALOGUE_FONT_FAMILY }}
-            />
-          </label>
+              <BadgePicker<LogoId>
+                label="チーム（ロゴ）"
+                noneLabel="ロゴなし"
+                items={talkLogos}
+                value={logoId}
+                onChange={setLogoId}
+                swatchSize="h-11 w-16"
+                theme={dolphinTheme}
+              />
+
+              <label className="block">
+                <span className={dolphinTheme.label}>
+                  セリフ（改行で最大 {MAX_LINES} 行）
+                </span>
+                <textarea
+                  rows={3}
+                  value={text}
+                  placeholder={'そ、そうだ！　今日抜き打ちのテストがあったんです！\n出題範囲広めで苦労しちゃって……！'}
+                  onInput={(e) => {
+                    const v = (e.currentTarget as HTMLTextAreaElement).value
+                    setText(v.split('\n').slice(0, MAX_LINES).join('\n'))
+                  }}
+                  className="mt-1 w-full resize-y rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  style={{ fontFamily: TALK_DIALOGUE_FONT_FAMILY }}
+                />
+              </label>
+            </>
+          )}
         </section>
 
         <LayerList editor={editor} theme={dolphinTheme} />
@@ -244,12 +311,19 @@ export default function DolphinTalkClient() {
         <ScreenSettings
           aspect={aspect}
           onAspectChange={setAspect}
-          toggles={[
-            { label: 'ネームプレート', value: showPlate, onChange: setShowPlate },
-            { label: 'メニューボタン', value: showMenu, onChange: setShowMenu },
-            { label: 'スキップボタン', value: showSkip, onChange: setShowSkip },
-            { label: '送りマーク ▽', value: showNext, onChange: setShowNext },
-          ]}
+          toggles={
+            mode === 'choice'
+              ? [
+                  { label: 'メニューボタン', value: showMenu, onChange: setShowMenu },
+                  { label: 'スキップボタン', value: showSkip, onChange: setShowSkip },
+                ]
+              : [
+                  { label: 'ネームプレート', value: showPlate, onChange: setShowPlate },
+                  { label: 'メニューボタン', value: showMenu, onChange: setShowMenu },
+                  { label: 'スキップボタン', value: showSkip, onChange: setShowSkip },
+                  { label: '送りマーク ▽', value: showNext, onChange: setShowNext },
+                ]
+          }
           theme={dolphinTheme}
         />
 
