@@ -35,12 +35,12 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       # スクリプトは base のものを使う。PR 側のファイルは git show で読むだけで実行しない
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22.x
 
@@ -88,7 +88,7 @@ jobs:
           MAINTAINER_CHANGES: ${{ steps.metadata.outputs.maintainer-changes }}
           SIGNATURES_OK: ${{ steps.signatures.outputs.ok }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: inspect
           path: inspect-all.json
@@ -112,18 +112,18 @@ jobs:
       result: ${{ steps.claude.outputs.structured_output }}
     steps:
       # base を checkout する。Claude にはこのリポジトリでの使われ方を base のコードで調べさせる
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: inspect
           path: ${{ runner.temp }}/inspect
 
       - id: claude
-        uses: anthropics/claude-code-action@5a856893345e332afa621934082d8c660c26d689 # v1.0.282
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           anthropic_organization_id: ${{ env.ANTHROPIC_ORGANIZATION_ID }}
           anthropic_federation_rule_id: ${{ env.ANTHROPIC_FEDERATION_RULE_ID }}
