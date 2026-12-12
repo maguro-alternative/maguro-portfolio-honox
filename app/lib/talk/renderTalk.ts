@@ -24,6 +24,7 @@ export function talkCanvasSize(aspect: TalkAspect, width = 1920) {
 }
 
 export const MAX_LINES = 3
+export const MAX_CHOICES = 3
 
 export interface TalkLayer {
   id: string
@@ -50,6 +51,11 @@ export interface TalkScene {
   showNext: boolean
   /** ネームプレート。地の文のように話者を出さない場面では外す */
   showPlate: boolean
+  /**
+   * null なら会話の画面。配列なら選択肢の画面として描き、ネームプレート・セリフ・▽は出さない
+   * （空配列でも選択肢の画面のまま。中身が空のときに会話の画面へ戻ると、切り替えたのが分からない）。
+   */
+  choices: string[] | null
 }
 
 const COLORS = {
@@ -61,6 +67,12 @@ const COLORS = {
   buttonRing: '#4d95f6',
   buttonIcon: '#5d84bb',
   nextOutline: '#0b1226',
+  choiceBorder: '#ffffff',
+  choiceLine: '#7590a8',
+  // 上下で色が分かれていて、背景がうっすら透ける
+  choiceFillTop: 'rgba(240,241,242,0.86)',
+  choiceFillBottom: 'rgba(222,230,236,0.88)',
+  choiceText: '#003c6b',
 }
 
 // 公式サイト（hpgames.jp/dolphin-wave）の html は font-family:"Noto Sans JP",sans-serif。
@@ -112,11 +124,17 @@ export function renderTalkScene(ctx: CanvasRenderingContext2D, scene: TalkScene)
     ctx.drawImage(layer.image, r.x, r.y, r.w, r.h)
   }
 
-  if (scene.showMenu) drawMenuButtons(ctx, W)
+  const choosing = scene.choices !== null
+  // 選択肢の画面ではウィンドウ非表示ボタンが消え、ログと AUTO の 2 つだけになる
+  if (scene.showMenu) drawMenuButtons(ctx, W, !choosing)
   if (scene.showSkip) drawSkipButton(ctx, W)
-  if (scene.showPlate) drawNamePlate(ctx, scene)
-  drawDialogue(ctx, scene)
-  if (scene.showNext) drawNextTriangle(ctx, W, H)
+  if (scene.choices !== null) {
+    drawChoices(ctx, W, H, scene.choices)
+  } else {
+    if (scene.showPlate) drawNamePlate(ctx, scene)
+    drawDialogue(ctx, scene)
+    if (scene.showNext) drawNextTriangle(ctx, W, H)
+  }
   drawCredit(ctx, W, H)
 }
 
@@ -148,11 +166,11 @@ function buttonBase(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: nu
   ctx.stroke()
 }
 
-function drawMenuButtons(ctx: CanvasRenderingContext2D, W: number) {
+function drawMenuButtons(ctx: CanvasRenderingContext2D, W: number, withHide: boolean) {
   const u = unit(W)
   const r = BTN_R * u
   const cy = BTN_CY * u
-  const icons = [drawLogIcon, drawAutoIcon, drawHideIcon]
+  const icons = withHide ? [drawLogIcon, drawAutoIcon, drawHideIcon] : [drawLogIcon, drawAutoIcon]
   icons.forEach((draw, i) => {
     const cx = (BTN_CX + BTN_GAP * i) * u
     buttonBase(ctx, cx, cy, r, u)
@@ -434,6 +452,111 @@ function drawDialogue(ctx: CanvasRenderingContext2D, scene: TalkScene) {
     ctx.fillText(line, TEXT_LEFT * u, y)
   })
   ctx.restore()
+}
+
+// -------------------------------------------------------------------- 選択肢
+
+// 実測（16:9 の 1334x750 のスクリーンショットを REF_W に換算）。寸法は白フチの外側で測っている。
+// 形は左右が尖った六角形に、上辺が右へずれるせん断をかけたもの。
+const CHOICE_HALF_W = 923 // 中心から、尖りの付け根（角）まで
+const CHOICE_POINT = 56 // 角から尖りの先端まで
+const CHOICE_H = 203
+const CHOICE_SHEAR = 33 // 上辺と下辺の横ずれ
+const CHOICE_BORDER = 9 // 外側の白フチ
+const CHOICE_LINE = 5.5 // 白フチの内側の線
+// 1 つのときも複数のときも、並び全体の中心がこの高さに来る
+const CHOICE_CENTER_ABOVE_MID = 78
+const CHOICE_PITCH = 287
+const CHOICE_FONT = 51
+const CHOICE_TEXT_MAX_W = 1600
+
+/**
+ * 外周から d だけ内側の六角形（せん断前、中心原点）。
+ * 斜辺も法線方向に d だけ寄せるので、横方向の寄せ幅は d より大きくなる。
+ */
+function choiceHexagon(halfW: number, halfH: number, point: number, d: number) {
+  const slant = Math.hypot(point, halfH) / halfH
+  const tipX = halfW + point - d * slant
+  const cornerX = tipX - (point * (halfH - d)) / halfH
+  const y = halfH - d
+  return [
+    [-cornerX, -y],
+    [cornerX, -y],
+    [tipX, 0],
+    [cornerX, y],
+    [-cornerX, y],
+    [-tipX, 0],
+  ] as const
+}
+
+function drawChoices(ctx: CanvasRenderingContext2D, W: number, H: number, choices: string[]) {
+  const items = choices.slice(0, MAX_CHOICES)
+  if (items.length === 0) return
+
+  const u = unit(W)
+  const halfW = CHOICE_HALF_W * u
+  const halfH = (CHOICE_H / 2) * u
+  const point = CHOICE_POINT * u
+  const border = CHOICE_BORDER * u
+  const line = CHOICE_LINE * u
+  const pitch = CHOICE_PITCH * u
+  const midY = H / 2 - CHOICE_CENTER_ABOVE_MID * u
+  // 線の中心を通る六角形。白フチはその外側、塗りは内側に置く
+  const pathInset = border + line / 2
+  const hex = choiceHexagon(halfW, halfH, point, pathInset)
+
+  items.forEach((label, i) => {
+    const cx = W / 2
+    const cy = midY + (i - (items.length - 1) / 2) * pitch
+
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.transform(1, 0, -CHOICE_SHEAR / CHOICE_H, 1, 0, 0)
+    ctx.beginPath()
+    hex.forEach(([px, py], j) => (j === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)))
+    ctx.closePath()
+
+    // 白フチは線の外側だけに出す。内側まで塗ると、半透明の塗りの縁に不透明な帯が残る
+    ctx.save()
+    const outside = new Path2D()
+    outside.rect(-W, -H, W * 2, H * 2)
+    outside.moveTo(hex[0][0], hex[0][1])
+    hex.forEach(([px, py]) => outside.lineTo(px, py))
+    outside.closePath()
+    ctx.clip(outside, 'evenodd')
+    ctx.shadowColor = 'rgba(0,0,0,0.18)'
+    ctx.shadowBlur = 6 * u
+    ctx.shadowOffsetY = 3 * u
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = pathInset * 2
+    ctx.strokeStyle = COLORS.choiceBorder
+    ctx.stroke()
+    ctx.restore()
+
+    const fill = ctx.createLinearGradient(0, -halfH, 0, halfH)
+    fill.addColorStop(0, COLORS.choiceFillTop)
+    fill.addColorStop(0.5, COLORS.choiceFillTop)
+    fill.addColorStop(0.5, COLORS.choiceFillBottom)
+    fill.addColorStop(1, COLORS.choiceFillBottom)
+    ctx.fillStyle = fill
+    ctx.fill()
+
+    ctx.lineJoin = 'miter'
+    ctx.lineWidth = line
+    ctx.strokeStyle = COLORS.choiceLine
+    ctx.stroke()
+    ctx.restore()
+
+    if (label) {
+      ctx.save()
+      ctx.font = `700 ${CHOICE_FONT * u}px ${TALK_NAME_FONT_FAMILY}`
+      ctx.fillStyle = COLORS.choiceText
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(label, cx, cy, CHOICE_TEXT_MAX_W * u)
+      ctx.restore()
+    }
+  })
 }
 
 // -------------------------------------------------------------------- ▽

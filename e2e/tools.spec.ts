@@ -44,3 +44,19 @@ for (const [path, file, name] of [
     expect((await download).suggestedFilename()).toBe(file)
   })
 }
+
+test('トーク /talk/dolphin: 選択肢の場面に切り替えて画像を保存できる', async ({ page }) => {
+  await page.goto('/talk/dolphin')
+  const reset = page.getByRole('button', { name: 'リセット' })
+  await page.getByRole('button', { name: '選択肢' }).click()
+  await expect(page.getByPlaceholder('小針')).toHaveCount(0)
+  await page.locator('textarea').fill('よかったよ！\n綺麗だったよ！')
+  await expect(reset).toBeEnabled()
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: '画像を保存' }).click()
+  expect((await download).suggestedFilename()).toBe('dolphin-wave-talk.png')
+
+  await reset.click()
+  await expect(page.getByPlaceholder('小針')).toBeVisible()
+})
