@@ -61,6 +61,29 @@ Hono の `basicAuth` ミドルウェアを使用。
 - 公開記事: ビルド時に `@mdx-js/rollup` で処理
 - プライベート記事: ランタイムで `marked` を使って HTML に変換
 
+## 記事の画像
+
+画像はリポジトリに入れず、R2 の公開バケット `maguro-blog-images` に置いて
+`https://images.maguro-alternative.com/` から配信する（R2 のカスタムドメイン）。
+ただの外部 URL なので、Vercel 版でも Cloudflare 版でも同じように表示され、Worker のバインディングも要らない。
+
+```sh
+npm run upload-image -- <記事の slug> <画像ファイル...>
+# 例: npm run upload-image -- yapc2026 ~/Desktop/IMG_0001.jpg ~/Desktop/IMG_0002.png
+```
+
+`scripts/upload-image.mjs` が次をまとめて行い、最後に記事へ貼る Markdown を出力する。
+
+- EXIF の向きを反映して横幅 1600px 以下に縮小し、WebP（quality 80）に変換する。位置情報などのメタデータは落ちる
+- キーは `blog/<slug>/<元のファイル名>-<内容のハッシュ8桁>.webp`。中身が変われば URL も変わるので、`Cache-Control: public, max-age=31536000, immutable` を付けている
+- アップロードはローカルの `wrangler` のログインを使う（`npx wrangler login`）
+
+注意:
+
+- HEIC は sharp の配布版では読めない。iPhone の写真は JPEG で書き出してから渡す
+- 同じ画像を差し替えたいときは、新しく上げ直して記事の URL を書き換える（同じキーへの上書きはキャッシュに残るのでしない）
+- 不要になった画像は `npx wrangler r2 object delete maguro-blog-images/<キー> --remote` で消す
+
 ## GitHub Actions で必要な Secrets
 
 | Secret 名 | 内容 |
