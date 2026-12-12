@@ -27,6 +27,7 @@ npm run build:cf   # Cloudflare 向け 2段ビルド
 npm run deploy:cf  # ビルド後 wrangler deploy（通常は Workers Builds が main への push で実行する）
 npm run smoke -- <url> [manifest]  # 本番確認。manifest を渡すとそのビルドに切り替わるまで待つ
 npm run deploy:ci  # Workers Builds のデプロイコマンド。deploy → smoke → 失敗なら rollback
+npm run upload-image -- <slug> <画像...>  # 記事用画像を縮小・WebP 化して R2 へ上げ、貼る Markdown を出す
 npm run preview    # Cloudflare 向けビルド + wrangler dev
 ```
 
@@ -72,6 +73,7 @@ npm run preview    # Cloudflare 向けビルド + wrangler dev
 
 - 公開記事: `app/content/posts/*.md` に Markdown を置く
 - プライベート記事: 別のプライベートリポジトリで管理 → GitHub Actions が R2 へアップロード → `/private/*` ルートで Basic 認証付きで配信
+- 記事の画像: リポジトリに入れず `npm run upload-image -- <slug> <画像...>` で R2（`maguro-blog-images`）へ上げ、`https://images.maguro-alternative.com/...` を記事に貼る
 - 詳細は `docs/blog-system.md` を参照
 
 ## 環境変数 / シークレット
